@@ -48,14 +48,15 @@
     </q-carousel>
 
     <!-- Services Section -->
-    <div class="q-py-xl q-px-md bg-dark-page">
+    <div class="q-py-lg q-py-md-xl q-px-md bg-dark-page">
       <div class="text-center q-mb-xl q-pt-lg">
         <h2 class="text-h4 text-weight-bolder text-white q-mb-sm">Our Services</h2>
         <div class="divider bg-primary mx-auto q-mb-md"></div>
         <p class="text-grey-5 text-subtitle1">Elevate your style with our premium unisex offerings.</p>
       </div>
 
-      <div class="row q-col-gutter-xl justify-center q-px-sm q-pb-xl" style="max-width: 1200px; margin: 0 auto;">
+      <div style="max-width: 1200px; margin: 0 auto;" class="q-pb-xl">
+        <div class="row q-col-gutter-xl justify-center">
         <!-- Service Card 1 -->
         <div class="col-12 col-sm-6 col-md-4">
           <q-card class="bg-black text-white service-card my-card flat bordered border-dark">
@@ -89,14 +90,15 @@
           </q-card>
         </div>
       </div>
+    </div>
       
-      <div class="text-center q-pb-xl">
+    <div class="text-center q-pb-xl">
         <q-btn outline color="primary" label="View All Services" to="/services" no-caps rounded class="q-px-xl q-py-sm text-weight-bold text-subtitle1" />
       </div>
     </div>
 
     <!-- Customer Reviews Section -->
-    <div class="q-py-xl q-px-md bg-black">
+    <div class="q-py-lg q-py-md-xl q-px-md bg-black">
       <div class="text-center q-mb-xl q-pt-md">
         <h2 class="text-h4 text-weight-bolder text-white q-mb-sm">What Our Clients Say</h2>
         <div class="divider bg-primary mx-auto q-mb-md"></div>
@@ -110,7 +112,8 @@
       <div v-else-if="reviews.length === 0" class="text-center text-grey-5 q-py-xl text-subtitle1">
         No reviews yet. Be the first to share your experience!
       </div>
-      <div v-else class="row q-col-gutter-xl justify-center q-px-sm q-pb-xl" style="max-width: 1200px; margin: 0 auto;">
+      <div v-else style="max-width: 1200px; margin: 0 auto;" class="q-pb-xl">
+        <div class="row q-col-gutter-xl justify-center">
         <div class="col-12 col-md-4" v-for="review in displayedReviews" :key="review.id">
           <q-card class="bg-dark text-white review-card flat bordered border-dark q-pa-lg h-100">
             <q-card-section>
@@ -133,8 +136,9 @@
           </q-card>
         </div>
       </div>
+    </div>
       
-      <div class="text-center q-pb-lg row justify-center q-gutter-md">
+    <div class="text-center q-pb-lg row justify-center q-gutter-md">
         <q-btn v-if="reviews.length > 3" outline color="primary" :label="showAllReviews ? 'Show Less' : 'Show All Reviews'" @click="showAllReviews = !showAllReviews" no-caps rounded class="q-px-xl q-py-sm text-weight-bold text-subtitle1" />
         <q-btn color="primary" label="Read More on Google" icon-right="open_in_new" type="a" href="https://maps.app.goo.gl/JRmdpjLKN4DHHfx76" target="_blank" no-caps rounded class="q-px-xl q-py-sm text-weight-bold text-subtitle1" />
       </div>

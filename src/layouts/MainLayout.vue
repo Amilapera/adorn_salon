@@ -59,8 +59,8 @@
       <router-view />
     </q-page-container>
     
-    <!-- Modern Footer -->
-    <q-footer class="bg-black text-white border-top q-pt-xl q-pb-md" style="position: relative;">
+    <!-- Modern Footer (Changed from q-footer to standard div to fix gap) -->
+    <div class="bg-black text-white border-top q-pt-xl q-pb-md" style="position: relative; z-index: 1;">
       <div class="q-px-md q-px-md-xl q-pb-lg">
         <div class="row q-col-gutter-xl justify-between">
           
@@ -130,7 +130,7 @@
       <div class="text-center text-grey-6 q-pt-md border-top q-px-md" style="font-size: 0.9rem;">
         &copy; {{ new Date().getFullYear() }} Adorn Salon. Hair & Beauty Unisex. All rights reserved.
       </div>
-    </q-footer>
+    </div>
 
     <!-- Booking Modal -->
     <q-dialog v-model="bookingModalOpen" transition-show="scale" transition-hide="scale">

@@ -265,9 +265,16 @@
                       <q-chip :color="review.status === 'approved' ? 'positive' : (review.status === 'rejected' ? 'negative' : 'warning')" text-color="white" class="text-weight-bold text-uppercase q-mb-sm">
                         {{ review.status }}
                       </q-chip>
-                      <div class="column q-gutter-y-sm" v-if="review.status === 'pending'">
-                        <q-btn color="primary" label="Approve" icon="check" size="sm" @click="updateReviewStatus(review.id, 'approved')" />
-                        <q-btn color="negative" outline label="Reject" icon="close" size="sm" @click="updateReviewStatus(review.id, 'rejected')" />
+                      <div class="row q-gutter-xs">
+                        <q-btn v-if="review.status !== 'approved'" color="positive" flat round icon="check" size="sm" @click="updateReviewStatus(review.id, 'approved')">
+                          <q-tooltip>Approve Review</q-tooltip>
+                        </q-btn>
+                        <q-btn v-if="review.status !== 'rejected'" color="warning" flat round icon="block" size="sm" @click="updateReviewStatus(review.id, 'rejected')">
+                          <q-tooltip>Reject Review</q-tooltip>
+                        </q-btn>
+                        <q-btn color="negative" flat round icon="delete" size="sm" @click="deleteReview(review.id)">
+                          <q-tooltip>Delete Permanently</q-tooltip>
+                        </q-btn>
                       </div>
                     </q-item-section>
                   </q-item>
@@ -608,6 +615,25 @@ async function updateReviewStatus(id, newStatus) {
     if (r) r.status = newStatus
     $q.notify({ type: 'positive', message: `Review ${newStatus}!` })
   }
+}
+
+async function deleteReview(id) {
+  $q.dialog({
+    title: 'Delete Review',
+    message: 'Are you sure you want to permanently delete this review?',
+    cancel: true,
+    persistent: true,
+    color: 'negative'
+  }).onOk(async () => {
+    $q.loading.show()
+    const { error } = await supabase.from('reviews').delete().eq('id', id)
+    $q.loading.hide()
+    if (error) $q.notify({ type: 'negative', message: 'Failed to delete review' })
+    else {
+      reviews.value = reviews.value.filter(r => r.id !== id)
+      $q.notify({ type: 'positive', message: 'Review deleted successfully' })
+    }
+  })
 }
 
 function openStaffModal(staff = null) {
