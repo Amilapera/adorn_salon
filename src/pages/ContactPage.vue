@@ -82,7 +82,7 @@
               
               <q-form @submit="onSubmit">
                 <div class="row q-col-gutter-md q-mb-md">
-                  <div class="col-12 col-sm-6">
+                  <div class="col-12 col-sm-4">
                     <q-input 
                       dark 
                       outlined 
@@ -93,15 +93,27 @@
                       :rules="[val => val && val.length > 0 || 'Please type your name']"
                     />
                   </div>
-                  <div class="col-12 col-sm-6">
+                  <div class="col-12 col-sm-4">
+                    <q-input 
+                      dark 
+                      outlined 
+                      v-model="formData.email" 
+                      label="Email Address" 
+                      type="email"
+                      color="primary"
+                      lazy-rules
+                      :rules="[val => (val || formData.phone) ? (!val || /.+@.+\..+/.test(val) ? true : 'Enter a valid email') : 'Email or Phone is required']"
+                    />
+                  </div>
+                  <div class="col-12 col-sm-4">
                     <q-input 
                       dark 
                       outlined 
                       v-model="formData.phone" 
-                      label="Phone Number *" 
+                      label="Phone Number" 
                       color="primary"
                       lazy-rules
-                      :rules="[val => val && val.length > 0 || 'Please type your phone number']"
+                      :rules="[val => (val || formData.email) ? true : 'Phone or Email is required']"
                     />
                   </div>
                 </div>
@@ -150,9 +162,14 @@
 
 <script setup>
 import { reactive } from 'vue'
+import { supabase } from 'src/boot/supabase'
+import { useQuasar } from 'quasar'
+
+const $q = useQuasar()
 
 const formData = reactive({
   name: '',
+  email: '',
   phone: '',
   service: null,
   message: ''
@@ -167,12 +184,33 @@ const serviceOptions = [
   'Other'
 ]
 
-function onSubmit() {
-  // Normally this would submit to an API
-  console.log('Form submitted:', formData)
-  alert('Thank you! Your request has been received. We will call you shortly.')
+async function onSubmit() {
+  $q.loading.show()
+  
+  const { error } = await supabase
+    .from('contacts')
+    .insert([
+      { 
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        service: formData.service,
+        message: formData.message
+      }
+    ])
+
+  $q.loading.hide()
+
+  if (error) {
+    $q.notify({ type: 'negative', message: 'Error sending message: ' + error.message })
+    return
+  }
+
+  $q.notify({ type: 'positive', message: 'Thank you! Your request has been received. We will call you shortly.' })
+  
   // Reset form
   formData.name = ''
+  formData.email = ''
   formData.phone = ''
   formData.service = null
   formData.message = ''

@@ -82,6 +82,7 @@
               <router-link to="/services" class="footer-link">Our Services</router-link>
               <router-link to="/gallery" class="footer-link">Gallery</router-link>
               <router-link to="/contact" class="footer-link">Contact Us</router-link>
+              <a href="#" @click.prevent="statusModalOpen = true" class="footer-link text-primary">Check Booking Status</a>
             </div>
           </div>
 
@@ -145,13 +146,21 @@
             <q-input dark outlined v-model="bookData.name" label="Full Name" color="primary" label-color="grey-5" bg-color="black" :rules="[val => !!val || 'Name is required']">
               <template v-slot:prepend><q-icon name="person" color="primary" /></template>
             </q-input>
+
+            <q-input dark outlined v-model="bookData.email" label="Email Address" type="email" color="primary" label-color="grey-5" bg-color="black" :rules="[val => (val || bookData.phone) ? (!val || /.+@.+\..+/.test(val) ? true : 'Enter a valid email') : 'Email or Phone is required']">
+              <template v-slot:prepend><q-icon name="email" color="primary" /></template>
+            </q-input>
             
-            <q-input dark outlined v-model="bookData.phone" label="Phone Number" type="tel" color="primary" label-color="grey-5" bg-color="black" :rules="[val => !!val || 'Phone is required']">
+            <q-input dark outlined v-model="bookData.phone" label="Phone Number" type="tel" color="primary" label-color="grey-5" bg-color="black" :rules="[val => (val || bookData.email) ? true : 'Phone or Email is required']">
               <template v-slot:prepend><q-icon name="phone" color="primary" /></template>
             </q-input>
             
             <q-select dark outlined v-model="bookData.service" :options="serviceOptions" label="Select Service" color="primary" label-color="grey-5" bg-color="black" dropdown-icon="expand_more" :rules="[val => !!val || 'Service is required']">
               <template v-slot:prepend><q-icon name="content_cut" color="primary" /></template>
+            </q-select>
+
+            <q-select dark outlined v-model="bookData.stylist" :options="stylistOptions" label="Preferred Stylist (Optional)" color="primary" label-color="grey-5" bg-color="black" dropdown-icon="expand_more">
+              <template v-slot:prepend><q-icon name="face" color="primary" /></template>
             </q-select>
 
             <q-input dark outlined v-model="bookData.date" label="Preferred Date" color="primary" label-color="grey-5" bg-color="black" readonly>
@@ -201,17 +210,76 @@
       </q-card>
     </q-dialog>
 
+    <!-- Booking Status Modal -->
+    <q-dialog v-model="statusModalOpen" transition-show="scale" transition-hide="scale">
+      <q-card class="bg-dark text-white" style="width: 400px; max-width: 90vw; border-radius: 12px; border: 1px solid #333;">
+        <q-card-section class="row items-center q-pb-none border-bottom">
+          <div class="text-h6 text-weight-bold q-py-sm">Check Booking Status</div>
+          <q-space />
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+
+        <q-card-section class="q-pt-md">
+          <q-form @submit="onCheckStatus" class="q-gutter-md">
+            <q-input dark outlined v-model="statusCheckInput" label="Enter your Phone or Email" color="primary" label-color="grey-5" bg-color="black" :rules="[val => !!val || 'Required']">
+              <template v-slot:prepend><q-icon name="search" color="primary" /></template>
+            </q-input>
+            
+            <div class="text-center q-mt-md">
+              <q-btn type="submit" color="primary" label="Check Status" class="full-width text-weight-bold" rounded no-caps />
+            </div>
+          </q-form>
+
+          <div v-if="statusResult" class="q-mt-lg q-pa-md bg-black rounded-borders border-dark">
+            <div v-if="statusResult.found">
+              <div class="text-subtitle1 text-weight-bold q-mb-xs">Booking for {{ statusResult.name }}</div>
+              <div class="text-grey-4 text-caption q-mb-xs">{{ statusResult.service }}</div>
+              
+              <div v-if="statusResult.is_rescheduled" class="q-mb-md q-pa-sm bg-warning text-dark text-weight-bold" style="border-radius: 4px;">
+                <q-icon name="info" size="xs" class="q-mr-xs" />
+                Rescheduled to: {{ statusResult.date }} at {{ statusResult.time }}
+              </div>
+              <div v-else class="text-grey-4 text-caption q-mb-md">
+                {{ statusResult.date }} at {{ statusResult.time }}
+              </div>
+              
+              <div class="row items-center q-gutter-sm">
+                <span class="text-weight-bold">Status:</span>
+                <q-chip :color="statusResult.status === 'confirmed' ? 'positive' : 'warning'" text-color="white" size="sm" class="text-weight-bold text-uppercase">
+                  {{ statusResult.status }}
+                </q-chip>
+              </div>
+            </div>
+            <div v-else class="text-center text-negative">
+              <q-icon name="error_outline" size="md" class="q-mb-sm" />
+              <div>No booking found with that detail.</div>
+            </div>
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+
   </q-layout>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, provide } from 'vue'
+import { ref, reactive, computed, watch, provide, onMounted } from 'vue'
+import { supabase } from 'src/boot/supabase'
+import { useQuasar } from 'quasar'
 
 const rightDrawerOpen = ref(false)
 const bookingModalOpen = ref(false)
+const statusModalOpen = ref(false)
+const statusCheckInput = ref('')
+const statusResult = ref(null)
+const $q = useQuasar()
 
 provide('openBookingModal', () => {
   bookingModalOpen.value = true
+})
+
+provide('openStatusModal', () => {
+  statusModalOpen.value = true
 })
 
 function toggleRightDrawer() {
@@ -220,8 +288,10 @@ function toggleRightDrawer() {
 
 const bookData = reactive({
   name: '',
+  email: '',
   phone: '',
   service: null,
+  stylist: 'Any Stylist',
   date: '',
   time: ''
 })
@@ -234,6 +304,15 @@ const serviceOptions = [
   'Spa & Relaxation',
   'Other'
 ]
+
+const stylistOptions = ref(['Any Stylist'])
+
+onMounted(async () => {
+  const { data } = await supabase.from('staff').select('name').order('name')
+  if (data && data.length > 0) {
+    stylistOptions.value = data.map(s => s.name)
+  }
+})
 
 // Mock bookings database to simulate slots
 // Max capacity is 2 per slot because 2 staff members are working
@@ -282,26 +361,98 @@ const availableTimeSlots = computed(() => {
   return slots
 })
 
-function onBookSubmit() {
+async function onBookSubmit() {
   if (!bookData.time) {
-    alert('Please select a time slot.')
+    $q.notify({ type: 'warning', message: 'Please select a time slot.' })
     return
   }
   
-  // Register the booking in our mock database
+  $q.loading.show()
+  
+  const { error } = await supabase
+    .from('bookings')
+    .insert([
+      { 
+        name: bookData.name,
+        email: bookData.email,
+        phone: bookData.phone,
+        service: bookData.service,
+        stylist: bookData.stylist,
+        date: bookData.date,
+        time: bookData.time
+      }
+    ])
+
+  $q.loading.hide()
+
+  if (error) {
+    $q.notify({ type: 'negative', message: 'Error saving booking: ' + error.message })
+    return
+  }
+
+  // Register the booking in our mock database visually as well
   if (!mockBookings[bookData.date]) {
     mockBookings[bookData.date] = {}
   }
   mockBookings[bookData.date][bookData.time] = (mockBookings[bookData.date][bookData.time] || 0) + 1
 
-  alert('Thank you ' + bookData.name + '! Your booking request has been received. We will contact you to confirm the exact time.')
-  bookingModalOpen.value = false
-  // Reset
-  bookData.name = ''
-  bookData.phone = ''
-  bookData.service = null
-  bookData.date = ''
-  bookData.time = ''
+  $q.dialog({
+    title: 'Booking Confirmed!',
+    message: 'Thank you ' + bookData.name + '! Your booking request has been received.',
+    color: 'primary',
+    class: 'bg-dark text-white',
+    ok: {
+      color: 'primary',
+      rounded: true,
+      label: 'Close'
+    }
+  }).onOk(() => {
+    bookingModalOpen.value = false
+    // Reset
+    bookData.name = ''
+    bookData.email = ''
+    bookData.phone = ''
+    bookData.service = null
+    bookData.stylist = 'Any Stylist'
+    bookData.date = ''
+    bookData.time = ''
+  })
+}
+
+async function onCheckStatus() {
+  $q.loading.show()
+  statusResult.value = null
+
+  const isEmail = statusCheckInput.value.includes('@')
+  const column = isEmail ? 'email' : 'phone'
+
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('*')
+    .eq(column, statusCheckInput.value)
+    .order('created_at', { ascending: false })
+    .limit(1)
+
+  $q.loading.hide()
+
+  if (error) {
+    $q.notify({ type: 'negative', message: 'Error checking status: ' + error.message })
+    return
+  }
+
+  if (data && data.length > 0) {
+    statusResult.value = {
+      found: true,
+      name: data[0].name,
+      service: data[0].service,
+      date: data[0].date,
+      time: data[0].time,
+      status: data[0].status,
+      is_rescheduled: data[0].is_rescheduled
+    }
+  } else {
+    statusResult.value = { found: false }
+  }
 }
 </script>
 

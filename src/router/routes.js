@@ -10,6 +10,11 @@ const routes = [
     ],
   },
 
+  {
+    path: '/admin',
+    component: () => import('pages/AdminDashboard.vue')
+  },
+
   // Always leave this as last one,
   // but you can also remove it
   {
