@@ -172,43 +172,80 @@
 
             <!-- BOOKINGS TAB -->
             <q-tab-panel name="bookings" class="q-pa-none">
-              <q-card class="bg-black border-dark">
-                <div v-if="loading" class="q-pa-xl text-center"><q-spinner color="primary" size="3em" /></div>
-                <div v-else-if="bookings.length === 0" class="q-pa-xl text-center text-grey">No bookings found.</div>
-                <q-list v-else separator dark>
-                  <q-item v-for="booking in bookings" :key="booking.id" class="q-py-md q-px-lg">
-                    <q-item-section>
-                      <q-item-label class="text-weight-bold text-h6">{{ booking.name }}</q-item-label>
-                      <q-item-label caption class="text-grey-4 q-mt-xs">
-                        <q-icon name="phone" size="xs" class="q-mr-xs" /> {{ booking.phone }}
-                        <span v-if="booking.email" class="q-ml-md"><q-icon name="email" size="xs" class="q-mr-xs" /> {{ booking.email }}</span>
-                      </q-item-label>
-                      <q-item-label class="q-mt-sm">
-                        <q-badge color="dark" text-color="white" class="q-pa-sm text-subtitle2">
-                          <q-icon name="content_cut" class="q-mr-xs" /> {{ booking.service }}
-                        </q-badge>
-                        <q-badge color="dark" text-color="white" class="q-pa-sm text-subtitle2 q-ml-sm">
-                          <q-icon name="face" class="q-mr-xs" /> {{ booking.stylist || 'Any Stylist' }}
-                        </q-badge>
-                        <q-badge color="dark" text-color="white" class="q-pa-sm text-subtitle2 q-ml-sm">
-                          <q-icon name="event" class="q-mr-xs" /> {{ booking.date }} @ {{ booking.time }}
-                        </q-badge>
-                      </q-item-label>
-                      <q-item-label caption class="q-mt-sm text-grey-6">Requested on: {{ new Date(booking.created_at).toLocaleString() }}</q-item-label>
-                    </q-item-section>
+              <q-tabs v-model="bookingSubTab" dense class="text-grey" active-color="primary" indicator-color="primary" align="left" narrow-indicator no-caps>
+                <q-tab name="upcoming" label="Upcoming" />
+                <q-tab name="history" label="History" />
+              </q-tabs>
 
-                    <q-item-section side top>
-                      <q-chip :color="booking.status === 'confirmed' ? 'positive' : 'warning'" text-color="white" class="text-weight-bold text-uppercase q-mb-sm">
-                        {{ booking.status }}
-                      </q-chip>
-                      <div class="row q-gutter-sm">
-                        <q-btn color="secondary" outline icon="edit" size="sm" @click="openEditBooking(booking)" padding="xs sm" />
-                        <q-btn v-if="booking.status !== 'confirmed'" color="primary" label="Approve" icon="check" size="sm" @click="approveBooking(booking.id)" />
-                      </div>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </q-card>
+              <q-separator dark />
+
+              <q-tab-panels v-model="bookingSubTab" animated class="bg-transparent">
+                <q-tab-panel name="upcoming" class="q-pa-none">
+                  <q-card class="bg-black border-dark q-mt-sm">
+                    <div v-if="loading" class="q-pa-xl text-center"><q-spinner color="primary" size="3em" /></div>
+                    <div v-else-if="upcomingBookings.length === 0" class="q-pa-xl text-center text-grey">No upcoming bookings found.</div>
+                    <q-list v-else separator dark>
+                      <q-item v-for="booking in upcomingBookings" :key="booking.id" class="q-py-md q-px-lg">
+                        <q-item-section>
+                          <q-item-label class="text-weight-bold text-h6">{{ booking.name }}</q-item-label>
+                          <q-item-label caption class="text-grey-4 q-mt-xs">
+                            <q-icon name="phone" size="xs" class="q-mr-xs" /> {{ booking.phone }}
+                            <span v-if="booking.email" class="q-ml-md"><q-icon name="email" size="xs" class="q-mr-xs" /> {{ booking.email }}</span>
+                          </q-item-label>
+                          <q-item-label class="q-mt-sm">
+                            <q-badge color="dark" text-color="white" class="q-pa-sm text-subtitle2">
+                              <q-icon name="content_cut" class="q-mr-xs" /> {{ booking.service }}
+                            </q-badge>
+                            <q-badge color="dark" text-color="white" class="q-pa-sm text-subtitle2 q-ml-sm">
+                              <q-icon name="face" class="q-mr-xs" /> {{ booking.stylist || 'Any Stylist' }}
+                            </q-badge>
+                            <q-badge color="dark" text-color="white" class="q-pa-sm text-subtitle2 q-ml-sm">
+                              <q-icon name="event" class="q-mr-xs" /> {{ booking.date }} @ {{ booking.time }}
+                            </q-badge>
+                          </q-item-label>
+                        </q-item-section>
+
+                        <q-item-section side top>
+                          <q-chip :color="booking.status === 'confirmed' ? 'positive' : (booking.status === 'cancelled' ? 'negative' : 'warning')" text-color="white" class="text-weight-bold text-uppercase q-mb-sm">
+                            {{ booking.status }}
+                          </q-chip>
+                          <div class="row q-gutter-sm">
+                            <q-btn color="secondary" outline icon="edit" size="sm" @click="openEditBooking(booking)" padding="xs sm">
+                              <q-tooltip>Edit/Reschedule</q-tooltip>
+                            </q-btn>
+                            <q-btn v-if="booking.status !== 'confirmed'" color="primary" icon="check" size="sm" @click="approveBooking(booking.id)">
+                              <q-tooltip>Confirm Booking</q-tooltip>
+                            </q-btn>
+                            <q-btn color="negative" outline icon="delete" size="sm" @click="deleteBooking(booking.id)" padding="xs sm">
+                              <q-tooltip>Delete Booking</q-tooltip>
+                            </q-btn>
+                          </div>
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-card>
+                </q-tab-panel>
+
+                <q-tab-panel name="history" class="q-pa-none">
+                  <q-card class="bg-black border-dark q-mt-sm">
+                    <div v-if="loading" class="q-pa-xl text-center"><q-spinner color="primary" size="3em" /></div>
+                    <div v-else-if="pastBookings.length === 0" class="q-pa-xl text-center text-grey">No past bookings found.</div>
+                    <q-list v-else separator dark>
+                      <q-item v-for="booking in pastBookings" :key="booking.id" class="q-py-md q-px-lg opacity-80">
+                        <q-item-section>
+                          <q-item-label class="text-weight-bold text-h6">{{ booking.name }}</q-item-label>
+                          <q-item-label caption class="text-grey-6 q-mt-xs">{{ booking.service }} | {{ booking.date }}</q-item-label>
+                        </q-item-section>
+                        <q-item-section side>
+                          <q-btn color="negative" flat icon="delete" size="sm" @click="deleteBooking(booking.id)">
+                            <q-tooltip>Delete Forever</q-tooltip>
+                          </q-btn>
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-card>
+                </q-tab-panel>
+              </q-tab-panels>
             </q-tab-panel>
 
             <!-- MESSAGES TAB -->
@@ -451,6 +488,16 @@ const pendingBookingsCount = computed(() => bookings.value.filter(b => b.status 
 const unreadMessagesCount = computed(() => contacts.value.filter(c => c.status === 'unread').length)
 const pendingReviewsCount = computed(() => reviews.value.filter(r => r.status === 'pending').length)
 
+const bookingSubTab = ref('upcoming')
+const upcomingBookings = computed(() => {
+  const today = new Date().toISOString().split('T')[0]
+  return bookings.value.filter(b => b.date >= today)
+})
+const pastBookings = computed(() => {
+  const today = new Date().toISOString().split('T')[0]
+  return bookings.value.filter(b => b.date < today)
+})
+
 const editBookingData = ref({ id: null, date: '', time: '', status: 'pending', originalDate: '', originalTime: '' })
 const staffForm = ref({ id: null, name: '', role: '' })
 
@@ -587,11 +634,29 @@ async function saveBooking() {
   if (error) $q.notify({ type: 'negative', message: 'Error saving booking' })
   else {
     $q.notify({ type: 'positive', message: 'Booking updated!' })
-    // TODO: Send SMS/Email notification here with updated status/time
     editModalOpen.value = false
     const b = bookings.value.find(x => x.id === editBookingData.value.id)
     if (b) { b.date = editBookingData.value.date; b.time = editBookingData.value.time; b.status = editBookingData.value.status; if(isTimeChanged) b.is_rescheduled = true }
   }
+}
+
+async function deleteBooking(id) {
+  $q.dialog({
+    title: 'Delete Booking',
+    message: 'Are you sure you want to delete this booking?',
+    cancel: true,
+    persistent: true,
+    color: 'negative'
+  }).onOk(async () => {
+    $q.loading.show()
+    const { error } = await supabase.from('bookings').delete().eq('id', id)
+    $q.loading.hide()
+    if (error) $q.notify({ type: 'negative', message: 'Failed to delete booking' })
+    else {
+      bookings.value = bookings.value.filter(b => b.id !== id)
+      $q.notify({ type: 'positive', message: 'Booking deleted' })
+    }
+  })
 }
 
 async function toggleMessageStatus(id, currentStatus) {

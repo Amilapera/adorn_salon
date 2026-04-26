@@ -230,29 +230,34 @@
             </div>
           </q-form>
 
-          <div v-if="statusResult" class="q-mt-lg q-pa-md bg-black rounded-borders border-dark">
-            <div v-if="statusResult.found">
-              <div class="text-subtitle1 text-weight-bold q-mb-xs">Booking for {{ statusResult.name }}</div>
-              <div class="text-grey-4 text-caption q-mb-xs">{{ statusResult.service }}</div>
-              
-              <div v-if="statusResult.is_rescheduled" class="q-mb-md q-pa-sm bg-warning text-dark text-weight-bold" style="border-radius: 4px;">
-                <q-icon name="info" size="xs" class="q-mr-xs" />
-                Rescheduled to: {{ statusResult.date }} at {{ statusResult.time }}
-              </div>
-              <div v-else class="text-grey-4 text-caption q-mb-md">
-                {{ statusResult.date }} at {{ statusResult.time }}
-              </div>
-              
-              <div class="row items-center q-gutter-sm">
-                <span class="text-weight-bold">Status:</span>
-                <q-chip :color="statusResult.status === 'confirmed' ? 'positive' : 'warning'" text-color="white" size="sm" class="text-weight-bold text-uppercase">
-                  {{ statusResult.status }}
-                </q-chip>
+          <div v-if="statusResult" class="q-mt-lg">
+            <div v-if="statusResult.length > 0">
+              <div class="q-mb-sm text-grey-5 text-caption">Found {{ statusResult.length }} booking(s):</div>
+              <div v-for="res in statusResult" :key="res.id" class="q-mb-md q-pa-md bg-black rounded-borders border-dark">
+                <div class="text-subtitle1 text-weight-bold q-mb-xs">Booking for {{ res.name }}</div>
+                <div class="text-grey-4 text-caption q-mb-xs">{{ res.service }}</div>
+                
+                <div v-if="res.is_rescheduled" class="q-mb-md q-pa-sm bg-warning text-dark text-weight-bold" style="border-radius: 4px;">
+                  <q-icon name="info" size="xs" class="q-mr-xs" />
+                  Rescheduled to: {{ res.date }} at {{ res.time }}
+                </div>
+                <div v-else class="text-grey-4 text-caption q-mb-md">
+                  {{ res.date }} at {{ res.time }}
+                </div>
+                
+                <div class="row items-center justify-between">
+                  <div class="row items-center q-gutter-sm">
+                    <span class="text-weight-bold">Status:</span>
+                    <q-chip :color="res.status === 'confirmed' ? 'positive' : (res.status === 'cancelled' ? 'negative' : 'warning')" text-color="white" size="sm" class="text-weight-bold text-uppercase">
+                      {{ res.status }}
+                    </q-chip>
+                  </div>
+                  <q-btn v-if="res.status !== 'cancelled'" color="negative" outline label="Cancel Booking" size="sm" @click="cancelBooking(res.id)" no-caps />
+                </div>
               </div>
             </div>
-            <div v-else class="text-center text-negative">
-              <q-icon name="error_outline" size="md" class="q-mb-sm" />
-              <div>No booking found with that detail.</div>
+            <div v-else class="q-pa-md bg-black rounded-borders border-dark text-center text-grey-5">
+              No active bookings found for this contact.
             </div>
           </div>
         </q-card-section>
@@ -314,43 +319,42 @@ onMounted(async () => {
   }
 })
 
-// Mock bookings database to simulate slots
-// Max capacity is 2 per slot because 2 staff members are working
-const mockBookings = reactive({})
+// Real bookings from Supabase for the selected date
+const dateBookings = ref([])
+const loadingSlots = ref(false)
 
-// Seed random bookings when the date changes to avoid side-effects in computed properties
-watch(() => bookData.date, (newDate) => {
-  if (newDate && !mockBookings[newDate]) {
-    mockBookings[newDate] = {}
-    const startHour = 9
-    const endHour = 21
-    for (let i = startHour; i <= endHour; i++) {
-      const timeStr = `${i > 12 ? i - 12 : i}:00 ${i >= 12 ? 'PM' : 'AM'}`
-      const rand = Math.random()
-      if (rand < 0.2) {
-        mockBookings[newDate][timeStr] = 2
-      } else if (rand < 0.5) {
-        mockBookings[newDate][timeStr] = 1
-      } else {
-        mockBookings[newDate][timeStr] = 0
-      }
-    }
+watch(() => bookData.date, async (newDate) => {
+  if (!newDate) {
+    dateBookings.value = []
+    return
   }
+  loadingSlots.value = true
+  const { data } = await supabase
+    .from('bookings')
+    .select('time')
+    .eq('date', newDate)
+    .neq('status', 'cancelled')
+  
+  dateBookings.value = data || []
+  loadingSlots.value = false
 })
 
-// Generate time slots between 9am and 10pm
 const availableTimeSlots = computed(() => {
   if (!bookData.date) return []
   
   const slots = []
-  const startHour = 9
-  const endHour = 21 // Last slot starts at 9:00 PM, ends at 10:00 PM
+  const startHour = 9 // 9 AM
+  const endHour = 18 // 6 PM
   
-  const dateBookings = mockBookings[bookData.date] || {}
+  // Group by time string to count
+  const counts = dateBookings.value.reduce((acc, b) => {
+    acc[b.time] = (acc[b.time] || 0) + 1
+    return acc
+  }, {})
 
   for (let i = startHour; i <= endHour; i++) {
     const timeStr = `${i > 12 ? i - 12 : i}:00 ${i >= 12 ? 'PM' : 'AM'}`
-    const bookedCount = dateBookings[timeStr] || 0
+    const bookedCount = counts[timeStr] || 0
     slots.push({
       time: timeStr,
       available: bookedCount < 2, // 2 staff members = max 2 bookings per slot
@@ -390,12 +394,6 @@ async function onBookSubmit() {
     return
   }
 
-  // Register the booking in our mock database visually as well
-  if (!mockBookings[bookData.date]) {
-    mockBookings[bookData.date] = {}
-  }
-  mockBookings[bookData.date][bookData.time] = (mockBookings[bookData.date][bookData.time] || 0) + 1
-
   $q.dialog({
     title: 'Booking Confirmed!',
     message: 'Thank you ' + bookData.name + '! Your booking request has been received.',
@@ -431,7 +429,6 @@ async function onCheckStatus() {
     .select('*')
     .eq(column, statusCheckInput.value)
     .order('created_at', { ascending: false })
-    .limit(1)
 
   $q.loading.hide()
 
@@ -440,19 +437,33 @@ async function onCheckStatus() {
     return
   }
 
-  if (data && data.length > 0) {
-    statusResult.value = {
-      found: true,
-      name: data[0].name,
-      service: data[0].service,
-      date: data[0].date,
-      time: data[0].time,
-      status: data[0].status,
-      is_rescheduled: data[0].is_rescheduled
+  statusResult.value = data || []
+}
+
+async function cancelBooking(id) {
+  $q.dialog({
+    title: 'Confirm Cancellation',
+    message: 'Are you sure you want to cancel this booking? This will free up the time slot for others.',
+    cancel: true,
+    persistent: true,
+    ok: { color: 'negative', label: 'Yes, Cancel' }
+  }).onOk(async () => {
+    $q.loading.show()
+    const { error } = await supabase
+      .from('bookings')
+      .update({ status: 'cancelled' })
+      .eq('id', id)
+    $q.loading.hide()
+
+    if (error) {
+      $q.notify({ type: 'negative', message: 'Failed to cancel: ' + error.message })
+    } else {
+      $q.notify({ type: 'positive', message: 'Booking cancelled successfully.' })
+      // Refresh status list
+      const b = statusResult.value.find(x => x.id === id)
+      if (b) b.status = 'cancelled'
     }
-  } else {
-    statusResult.value = { found: false }
-  }
+  })
 }
 </script>
 
